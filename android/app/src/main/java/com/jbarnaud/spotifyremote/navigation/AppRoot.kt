@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -209,6 +210,25 @@ fun AppRoot() {
                                 isLoading = homeLoading,
                                 onClick = { navigateToBrowse(BrowseTarget.Home) }
                             )
+
+                            // Mirror of the Settings button below (BottomStart,
+                            // same bottom/end-turned-start padding) - sends a
+                            // real F5 to the Web Player when it stops
+                            // responding, instead of needing physical access
+                            // to the PC. See AppViewModel.refreshPage.
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(bottom = 8.dp, start = 8.dp)
+                            ) {
+                                IconButton(onClick = { appViewModel.refreshPage() }) {
+                                    Icon(
+                                        Icons.Filled.Refresh,
+                                        contentDescription = "Actualiser la page",
+                                        tint = SpotifyColors.TextSecondary
+                                    )
+                                }
+                            }
 
                             // the original has no Settings equivalent at all -
                             // this is a native-only necessity, kept small and

@@ -68,6 +68,17 @@ class AppViewModel @Inject constructor(
         }
     }
 
+    // header's refresh button - sends a real F5 to the Web Player
+    // instead of requiring physical access to the PC when it stops
+    // responding and needs reloading (see /refresh-page's own comment).
+    fun refreshPage() {
+        viewModelScope.launch {
+            runCatching { apiService.refreshPage() }
+                .onSuccess { _snackbarMessage.tryEmit("Page actualisée") }
+                .onFailure { _snackbarMessage.tryEmit("Erreur lors de l'actualisation") }
+        }
+    }
+
     private suspend fun resolveSharedLink(raw: String) {
         val response = runCatching { apiService.resolveLink(raw) }.getOrNull()
         val item = response?.takeIf { it.isSuccessful }?.body()

@@ -4028,6 +4028,62 @@ app.get("/browser-back", async (req, res) => {
 
 });
 
+// Remote equivalent of the user's own existing recovery move for a Web
+// Player that's stopped responding - a real reload, not page.reload()
+// (confirmed live 2026-08-19 that triggers a much more severe Spotify
+// anti-automation lockdown than any click - see browserBackClick's own
+// comment).
+//
+// page.keyboard.press("F5") looked like the safe equivalent but doesn't
+// work at all - confirmed live 2026-11-03 with a window.__marker
+// survival test: CDP's Input domain dispatches into the page/renderer,
+// and the reload shortcut is a browser-UI-level accelerator that never
+// reaches that layer, trusted input or not. browserBackClick's mouse
+// click works via the same CDP Input domain only because back/forward
+// navigation happens to be handled at the page/WebContents level, not
+// the browser chrome - reload isn't.
+//
+// Real X11 input via xdotool is what actually reaches browser-level
+// accelerators, confirmed live: F5 itself still did nothing even once
+// focus was genuinely on the Chromium window (something else swallows
+// that specific keysym - never pinned down what), but Ctrl+R (the
+// alternate reload shortcut) worked immediately under the same test.
+// xdotool's key injection is XTEST-based, i.e. requires the target
+// window to actually hold X focus first - unlike CDP Input dispatch,
+// which doesn't care about window focus at all, this does, hence the
+// activate/restore dance. Window id resolved by class every time rather
+// than cached, since restarting Chromium changes it.
+app.get("/refresh-page", async (req, res) => {
+
+    try {
+
+        const { stdout: winId } = await execFileAsync("xdotool", ["search", "--onlyvisible", "--class", "chromium"]);
+        const chromiumWindow = winId.trim().split("\n")[0];
+
+        if (!chromiumWindow) {
+            return res.status(500).send("chromium window not found");
+        }
+
+        const previousFocus = await execFileAsync("xdotool", ["getactivewindow"])
+            .then(r => r.stdout.trim())
+            .catch(() => null);
+
+        await execFileAsync("xdotool", ["windowactivate", "--sync", chromiumWindow]);
+        await execFileAsync("xdotool", ["key", "--clearmodifiers", "ctrl+r"]);
+
+        if (previousFocus) {
+            await execFileAsync("xdotool", ["windowactivate", previousFocus]).catch(() => {});
+        }
+
+        res.json({ ok: true });
+
+    } catch (e) {
+        console.error(e);
+        res.status(500).send("refresh-page error");
+    }
+
+});
+
 // the sidebar keeps its own navigation state independent of whatever
 // the main content pane is showing (confirmed: browsing into a
 // playlist from inside a folder doesn't close the folder in the

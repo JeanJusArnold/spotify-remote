@@ -109,6 +109,13 @@ interface ApiService {
     @GET("/browser-back")
     suspend fun browserBack(): Response<Unit>
 
+    // the remote equivalent of the user's own existing recovery move for
+    // an unresponsive Web Player - a real physical F5 press, not a click
+    // on anything. See /refresh-page's own comment in server.js for why
+    // this has to be a real key event rather than page.reload().
+    @GET("/refresh-page")
+    suspend fun refreshPage(): Response<Unit>
+
     // reads the webplayer's own queue panel - only meaningful once the
     // panel's been opened server-side, which this endpoint does itself
     // on demand (see getContextAndQueue in server.js)
