@@ -470,6 +470,37 @@ async function pushStateIfChanged() {
     }
 }
 
+// Spotify occasionally shows a Braze-style in-app promotional modal
+// (upgrade-to-premium nags, etc.) in an iframe over the whole page -
+// confirmed live 2026-11-25, it fully blocks the remote (scrapeState,
+// clicks) while open. Dismissed with a real frameLocator click, not
+// page.evaluate's el.click() - that's untrusted and risks the session
+// lockdown described in [[spotify_antibot_click_detection]]. The
+// dismiss button's aria-label (tertiaryCtaDismiss) looks like a stable
+// template attribute Spotify's in-app messaging reuses across
+// different promo campaigns, not specific to the one message seen
+// live, so this should keep working as the promo content changes.
+let dismissingPromoModal = false;
+async function dismissPromoModalIfPresent() {
+    if (dismissingPromoModal) return;
+    const hasModal = await page.evaluate(() => {
+        const el = document.querySelector('[data-testid="inAppMessageContainer"]');
+        return !!el && el.offsetParent !== null;
+    }).catch(() => false);
+    if (!hasModal) return;
+    dismissingPromoModal = true;
+    try {
+        await page.frameLocator('[data-testid="inAppMessageContainer"] iframe')
+            .locator('[aria-label="tertiaryCtaDismiss"]')
+            .click({ timeout: 2000 });
+        console.log("[promo-modal] dismissed an in-app promotional message");
+    } catch (err) {
+        console.error("[promo-modal] dismiss failed:", err.message);
+    } finally {
+        dismissingPromoModal = false;
+    }
+}
+
 // Bumped by every /play and /pause call, and snapshotted by
 // pauseSpotifyAndEncoder()/resumeHlsEncoder() below at the start of
 // their waits - if a play lands while a pause is still waiting out its
@@ -4364,6 +4395,7 @@ app.get("/seek", async (req, res) => {
 async function exposeStateChangeBinding() {
     await page.exposeFunction("__notifyStateMightHaveChanged", () => {
         pushStateIfChanged();
+        dismissPromoModalIfPresent();
     });
 }
 
