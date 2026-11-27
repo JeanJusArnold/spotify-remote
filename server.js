@@ -1268,15 +1268,30 @@ async function scrapeState() {
             );
 
 
-        const title =
-            document.querySelector(
-                '[data-testid="context-item-info-title"]'
-            )?.innerText || "";
+        // Spotify renamed the now-playing bar to "now-playing-widget-v2"
+        // and dropped the old context-item-info-title/-artist testids
+        // entirely - confirmed live 2026-11-27. The new markup has a
+        // testid for the artist line (byline) but none at all for the
+        // title: it's just a plain <a href="/album/..."> with no
+        // data-testid, so it's identified by DOM order instead (it's
+        // the one link in the widget that isn't inside the byline).
+        const nowPlayingWidget =
+            document.querySelector('[data-testid="now-playing-widget-v2"]');
 
-        const artist =
-            document.querySelector(
-                '[data-testid="context-item-info-artist"]'
-            )?.innerText || "";
+        const byline =
+            nowPlayingWidget?.querySelector(
+                '[data-testid="now-playing-widget-v2-byline"]'
+            );
+
+        const titleLink = nowPlayingWidget
+            ? Array.from(nowPlayingWidget.querySelectorAll("a")).find(
+                  (a) => !byline || !byline.contains(a)
+              )
+            : null;
+
+        const title = titleLink?.innerText || "";
+
+        const artist = byline?.innerText || "";
 
 
         const position =
@@ -2861,12 +2876,12 @@ app.get("/current-artist", async (req, res) => {
     try {
 
         const navigated = await evaluateAndClick(() => {
+            // see scrapeState's own comment: renamed to now-playing-widget-v2,
+            // the old context-item-info-artist testid is gone
             const container = document.querySelector(
-                '[data-testid="context-item-info-artist"]'
+                '[data-testid="now-playing-widget-v2-byline"]'
             );
-            const link = container?.matches('a[href*="/artist/"]')
-                ? container
-                : container?.querySelector('a[href*="/artist/"]');
+            const link = container?.querySelector('a[href*="/artist/"]');
             return link || null;
         });
 
