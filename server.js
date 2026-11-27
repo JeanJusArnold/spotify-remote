@@ -1336,15 +1336,23 @@ async function scrapeState() {
         // "Running & Cycling with X" album) only ever offer the plain
         // 2-state toggle - off/"Activer la lecture aléatoire pour X" <->
         // on/"Désactiver la lecture aléatoire pour X", with "intelligente"
-        // never appearing at all. A bare startsWith("Désactiver") matches
-        // that "on" label too, misreporting smartShuffle:true for plain
-        // shuffle - confirmed live 2026-09-14. Requiring "intelligente" in
-        // the label is what actually distinguishes the two. Same French-
-        // aria-label-parsing precedent as the library follow-state scrape
-        // elsewhere in this file - fine for a single-account personal
-        // system.
+        // never appearing at all.
+        //
+        // A bare includes("intelligente") is NOT enough on its own: in the
+        // 3-state cycle, "Activer ... intelligente" (classic currently
+        // active, next click would turn smart ON) ALSO contains the word,
+        // so that alone misreports smartShuffle:true while classic shuffle
+        // is active - confirmed live 2026-11-28. Only "Désactiver ...
+        // intelligente" (next click turns everything off) means smart is
+        // the one actually active right now, so the label must start with
+        // "Désactiver" too. Same French-aria-label-parsing precedent as the
+        // library follow-state scrape elsewhere in this file - fine for a
+        // single-account personal system.
+        const shuffleAriaLabel = shuffleButton?.getAttribute("aria-label") || "";
         const smartShuffle =
-            shuffle && (shuffleButton?.getAttribute("aria-label") || "").includes("intelligente");
+            shuffle &&
+            shuffleAriaLabel.startsWith("Désactiver") &&
+            shuffleAriaLabel.includes("intelligente");
 
         const repeatChecked =
             document.querySelector(

@@ -143,6 +143,9 @@ export async function updateState() {
             "active", !!state.shuffle
         );
 
+        document.getElementById("shuffleDot").style.display =
+            state.smartShuffle ? "block" : "none";
+
         document.getElementById("repeatBtn").classList.toggle(
             "active", state.repeat !== "off"
         );
